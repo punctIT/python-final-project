@@ -1,7 +1,6 @@
-import socket, struct, threading
-import shared as sh
-
+import socket, threading,queue
 from capture_engine import CaptureEngine
+from packet_processor import PacketProccesator
 
 def get_local_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -12,39 +11,40 @@ def get_local_ip():
 
 LOCAL_IP = get_local_ip()
 
+pkts = queue.Queue()
+http_packets =queue.Queue()
 
-def parse_ipv4(data):
-    ver_ihl, tos, total_len, ident, frag, ttl, proto, chk, src, dst = \
-        struct.unpack("!BBHHHBBH4s4s", data[:20])
-    ihl = (ver_ihl & 0x0F) * 4
-    return proto, socket.inet_ntoa(src), socket.inet_ntoa(dst), data[ihl:total_len]
-
-def parse_tcp(data):
-    sport, dport, seq, ack, off_flags, win, chk, urg = \
-        struct.unpack("!HHLLHHHH", data[:20])
-    hdr_len = (off_flags >> 12) * 4
-    flags = off_flags & 0x1FF
-    return sport, dport, seq, ack, flags, data[hdr_len:]
-
-
-def process():
+def printer():
     while True:
-        data = sh.pkts.get()
-        proto, src, dst, payload = parse_ipv4(data)
-        if proto != 6 or len(payload) < 20:                 # doar TCP
-            continue
-        direction = "OUT" if src == LOCAL_IP else "IN"
-        sp, dp, seq, ack, flags, app = parse_tcp(payload)
-        names = [n for b, n in [(0x02,"SYN"),(0x10,"ACK"),(0x01,"FIN"),
-                                (0x04,"RST"),(0x08,"PSH")] if flags & b]
-        print(f"[{direction}] {src}:{sp} -> {dst}:{dp} "
-              f"seq={seq} ack={ack} {'|'.join(names)} len={len(app)}")
+        data = http_packets.get()
+        print("data: ",data)
 
-threading.Thread(target=process, daemon=True).start()
-
-if __name__=="__main__":
+if __name__ == "__main__":
     capture_engine = CaptureEngine()
-    capture_engine.set_LOCAL_IP(LOCAL_IP).set_queue(sh.pkts).capture()
+    capture_engine.set_LOCAL_IP(LOCAL_IP)
+    capture_engine.set_queue(pkts)
+
+    capture_thread = threading.Thread(
+        target=capture_engine.capture,
+        daemon=True
+    )
+    capture_thread.start()
+    
+    packet_processator = PacketProccesator()
+    packet_processator.set_http_queue(http_packets)
+    packet_processator.set_LOCAL_IP(LOCAL_IP)
+    packet_processator.set_pkts(pkts)
+    
+    procces_thread = threading.Thread(
+        target=packet_processator.process,
+        daemon=True
+    ).start()
+    
+    printer()
+    capture_thread.join()
+    procces_thread.join()
+
+
    
 
 

@@ -3,6 +3,8 @@ import socket as sk
 
 class CaptureEngine:
     def __init__(self):
+        self.RECEIVE_BUFFER_SIZE = 64 * 1024 * 1024
+        self.MAX_PACKET_SIZE = 65535
         self.LOCAL_IP = None
         self.queue = None
 
@@ -15,6 +17,7 @@ class CaptureEngine:
         return self
 
     def capture(self):
+        #to to VERIFICARI
         s = sk.socket(
             sk.AF_INET, 
             sk.SOCK_RAW, 
@@ -23,7 +26,7 @@ class CaptureEngine:
         s.setsockopt(
             sk.SOL_SOCKET, 
             sk.SO_RCVBUF, 
-            64 * 1024 * 1024
+            self.RECEIVE_BUFFER_SIZE
         )
         s.bind((self.LOCAL_IP, 0))
         s.setsockopt(
@@ -37,7 +40,7 @@ class CaptureEngine:
         )
         try:
             while True:
-                data, _ = s.recvfrom(65535)
+                data, _ = s.recvfrom(self.MAX_PACKET_SIZE)
                 self.queue.put(data)
         finally:
             s.ioctl(
