@@ -20,29 +20,33 @@ def printer():
         print("data: ",data)
 
 if __name__ == "__main__":
-    capture_engine = CaptureEngine()
-    capture_engine.set_LOCAL_IP(LOCAL_IP)
-    capture_engine.set_queue(pkts)
-
-    capture_thread = threading.Thread(
-        target=capture_engine.capture,
-        daemon=True
-    )
-    capture_thread.start()
+    try:
+        capture_engine = CaptureEngine()
+        capture_engine.set_LOCAL_IP(LOCAL_IP)
+        capture_engine.set_queue(pkts)
+        capture_thread = threading.Thread(
+            target=capture_engine.capture,
+            daemon=True
+        )
+        capture_thread.start()
+            
+        packet_processator = PacketProccesator()
+        packet_processator.set_http_queue(http_packets)
+        packet_processator.set_LOCAL_IP(LOCAL_IP)
+        packet_processator.set_pkts(pkts)
+        procces_thread = threading.Thread(
+            target=packet_processator.process,
+            daemon=True
+        ).start()
+        
+        printer()
+        capture_thread.join()
+        procces_thread.join()
+    except ValueError as e:
+        print("value error ",e);
+    except Exception:
+        print("generic excpet")
     
-    packet_processator = PacketProccesator()
-    packet_processator.set_http_queue(http_packets)
-    packet_processator.set_LOCAL_IP(LOCAL_IP)
-    packet_processator.set_pkts(pkts)
-    
-    procces_thread = threading.Thread(
-        target=packet_processator.process,
-        daemon=True
-    ).start()
-    
-    printer()
-    capture_thread.join()
-    procces_thread.join()
 
 
    

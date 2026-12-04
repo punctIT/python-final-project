@@ -17,7 +17,11 @@ class CaptureEngine:
         return self
 
     def capture(self):
-        #to to VERIFICARI
+        if self.queue is None:
+            raise ValueError("The packet queue has not been set.")
+
+        if self.LOCAL_IP is None:
+            raise ValueError("The local IP address has not been set.")
         s = sk.socket(
             sk.AF_INET, 
             sk.SOCK_RAW, 

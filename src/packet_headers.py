@@ -47,17 +47,13 @@ def parse_ipv4(data):
 def parse_tcp(data):
     if len(data) < 20:
         raise ValueError("TCP header too short")
-
+    
     header = TCPHeader.from_buffer_copy(data[:20])
-
     sport = socket.ntohs(header.sport)
     dport = socket.ntohs(header.dport)
-
     seq = socket.ntohl(header.seq)
     ack = socket.ntohl(header.ack)
-
     off_flags = socket.ntohs(header.off_flags)
-
     hdr_len = ((off_flags >> 12) & 0xF) * 4
     flags = off_flags & 0x1FF
 
