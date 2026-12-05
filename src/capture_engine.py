@@ -1,4 +1,5 @@
 import socket as sk
+import time
 
 
 class CaptureEngine:
@@ -19,36 +20,34 @@ class CaptureEngine:
     def capture(self):
         if self.queue is None:
             raise ValueError("The packet queue has not been set.")
-
         if self.LOCAL_IP is None:
             raise ValueError("The local IP address has not been set.")
         s = sk.socket(
-            sk.AF_INET, 
-            sk.SOCK_RAW, 
+            sk.AF_INET,
+            sk.SOCK_RAW,
             sk.IPPROTO_IP
         )
         s.setsockopt(
-            sk.SOL_SOCKET, 
-            sk.SO_RCVBUF, 
+            sk.SOL_SOCKET,
+            sk.SO_RCVBUF,
             self.RECEIVE_BUFFER_SIZE
         )
         s.bind((self.LOCAL_IP, 0))
         s.setsockopt(
-            sk.IPPROTO_IP, 
-            sk.IP_HDRINCL, 
+            sk.IPPROTO_IP,
+            sk.IP_HDRINCL,
             1
         )
         s.ioctl(
-            sk.SIO_RCVALL, 
+            sk.SIO_RCVALL,
             sk.RCVALL_ON
         )
         try:
             while True:
                 data, _ = s.recvfrom(self.MAX_PACKET_SIZE)
-                self.queue.put(data)
+                self.queue.put((time.time(), data))
         finally:
             s.ioctl(
-                sk.SIO_RCVALL, 
+                sk.SIO_RCVALL,
                 sk.RCVALL_OFF
             )
-
