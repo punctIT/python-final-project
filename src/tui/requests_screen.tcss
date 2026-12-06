@@ -1,0 +1,21 @@
+RequestsScreen FilterBar {
+    height: auto;
+}
+
+RequestsScreen FilterBar Input {
+    width: 1fr;
+}
+
+RequestsScreen FilterBar Input.bad {
+    border: tall $error;
+}
+
+RequestsScreen #status {
+    height: auto;
+    padding: 0 1;
+    color: $text-muted;
+}
+
+RequestsScreen RequestsTable {
+    height: 1fr;
+}
