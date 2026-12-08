@@ -2,9 +2,9 @@ import queue
 import socket
 import threading
 
-from capture_engine import CaptureEngine
-from packet_processor import PacketProccesator
-from tui import TUI
+from sniffer.capture_engine import CaptureEngine
+from sniffer.packet_processor import PacketProccesator
+from tui.app import TUI
 
 
 def get_local_ip():
@@ -23,8 +23,7 @@ if __name__ == "__main__":
     capture_engine.set_queue(pkts)
     packet_processor = PacketProccesator()
     packet_processor.set_http_queue(http_packets)
-    packet_processor.set_LOCAL_IP(LOCAL_IP)
     packet_processor.set_pkts(pkts)
     threading.Thread(target=capture_engine.capture, daemon=True).start()
     threading.Thread(target=packet_processor.process, daemon=True).start()
-    TUI(http_packets, packet_processor).run()
+    TUI(http_packets, capture_engine).run()

@@ -8,6 +8,7 @@ class CaptureEngine:
         self.MAX_PACKET_SIZE = 65535
         self.LOCAL_IP = None
         self.queue = None
+        self.error = None
 
     def set_LOCAL_IP(self, LOCAL_IP) -> CaptureEngine:
         self.LOCAL_IP = LOCAL_IP
@@ -18,6 +19,14 @@ class CaptureEngine:
         return self
 
     def capture(self):
+        try:
+            self.start_capture()
+        except PermissionError:
+            self.error = "Capture failed: run the program as Administrator"
+        except Exception as error:
+            self.error = f"Capture failed: {error}"
+
+    def start_capture(self):
         if self.queue is None:
             raise ValueError("The packet queue has not been set.")
         if self.LOCAL_IP is None:

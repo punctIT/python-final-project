@@ -1,80 +1,83 @@
-from textual.app import ComposeResult
+from datetime import datetime
+
+from rich.text import Text
+from textual.containers import Horizontal
 from textual.screen import Screen
 from textual.widgets import DataTable, Footer, Header, Input, Static
 
+from sniffer.request_store import RequestStore, matches
+
 from .details_screen import DetailsScreen
-from .filter_bar import FilterBar
-from .requests_table import RequestsTable
 
 
 class RequestsScreen(Screen):
     CSS_PATH = "requests_screen.tcss"
-    AUTO_FOCUS = "RequestsTable"
+    AUTO_FOCUS = "DataTable"
     BINDINGS = [
         ("f", "focus_filters", "Filter"),
-        ("x", "clear_filters", "Clear filters"),
         ("escape", "focus_table", "Back to table"),
     ]
 
-    def __init__(self, store, processor=None):
+    def __init__(self, capture_engine=None):
         super().__init__()
-        self.store = store
-        self.processor = processor
-        self._filter_error = None
-        self._status_text = ""
+        self.capture_engine = capture_engine
+        self.store = RequestStore()
+        self.rows = {}
+        self.methods = []
+        self.src = ""
+        self.dst = ""
 
-    def compose(self) -> ComposeResult:
+    def compose(self):
         yield Header()
-        yield FilterBar()
-        yield Static("Waiting for HTTP requests...", id="status")
-        yield RequestsTable()
+        with Horizontal(id="filters"):
+            yield Input(placeholder="Method, e.g. GET,POST", id="method")
+            yield Input(placeholder="Source IP", id="src")
+            yield Input(placeholder="Destination IP", id="dst")
+        yield Static(id="status")
+        yield DataTable(cursor_type="row")
         yield Footer()
 
-    def show_new_requests(self, requests) -> None:
-        table = self.query_one(RequestsTable)
-        for request in requests:
-            table.add_request(request)
-        self._update_status()
+    def on_mount(self):
+        self.query_one(DataTable).add_columns("Time", "Method", "URL", "Source IP", "Destination IP")
 
-    def on_filter_bar_changed(self, event: FilterBar.Changed) -> None:
-        self._filter_error = event.error
-        if event.request_filter is not None and self.store.set_filter(event.request_filter):
-            self.query_one(RequestsTable).set_requests(self.store.matching())
-        self._update_status()
+    def add_request(self, request):
+        self.store.add(request)
+        if matches(request, self.methods, self.src, self.dst):
+            self.show_row(request)
 
-    def on_input_submitted(self, event: Input.Submitted) -> None:
-        self.action_focus_table()
+    def show_row(self, request):
+        row_key = self.query_one(DataTable).add_row(
+            datetime.fromtimestamp(request.timestamp).strftime("%H:%M:%S"),
+            Text(request.method),
+            Text(request.url),
+            request.src,
+            request.dst,
+        )
+        self.rows[row_key] = request
 
-    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
-        request = self.query_one(RequestsTable).request_at(event.row_key)
-        if request is not None:
-            self.app.push_screen(DetailsScreen(request))
+    def update_status(self):
+        status = self.query_one("#status", Static)
+        error = self.capture_engine.error if self.capture_engine else None
+        shown = self.query_one(DataTable).row_count
+        status.set_class(error is not None, "error")
+        status.update(error or f"{shown} of {len(self.store.requests)} HTTP requests shown")
 
-    def action_focus_filters(self) -> None:
-        self.query_one(FilterBar).focus_filters()
+    def on_input_changed(self, event):
+        methods = self.query_one("#method", Input).value.split(",")
+        self.methods = [method.strip().upper() for method in methods if method.strip()]
+        self.src = self.query_one("#src", Input).value.strip()
+        self.dst = self.query_one("#dst", Input).value.strip()
+        self.query_one(DataTable).clear()
+        self.rows.clear()
+        for request in self.store.matching(self.methods, self.src, self.dst):
+            self.show_row(request)
+        self.update_status()
 
-    def action_focus_table(self) -> None:
-        self.query_one(RequestsTable).focus()
+    def on_data_table_row_selected(self, event):
+        self.app.push_screen(DetailsScreen(self.rows[event.row_key]))
 
-    def action_clear_filters(self) -> None:
-        self.query_one(FilterBar).clear_filters()
+    def action_focus_filters(self):
+        self.query_one("#method", Input).focus()
 
-    def _update_status(self) -> None:
-        total = len(self.store)
-        if not total:
-            text = "Waiting for HTTP requests..."
-        elif self.store.filter.is_active():
-            shown = self.query_one(RequestsTable).row_count
-            text = f"Showing {shown} of {total} HTTP request(s)"
-        else:
-            text = f"Captured {total} HTTP request(s)"
-        if self._filter_error:
-            text += f" | Filter not applied: {self._filter_error}"
-        if self.processor is not None and self.processor.error_count:
-            text += (
-                f" | {self.processor.error_count} packet(s) skipped"
-                f" (last error: {self.processor.last_error})"
-            )
-        if text != self._status_text:
-            self._status_text = text
-            self.query_one("#status", Static).update(text)
+    def action_focus_table(self):
+        self.query_one(DataTable).focus()
