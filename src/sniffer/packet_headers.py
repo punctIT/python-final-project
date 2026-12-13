@@ -1,7 +1,12 @@
-import ctypes,socket
+"""Decoding of IPv4 and TCP headers with ctypes."""
+
+import ctypes
+import socket
 
 
 class IPv4Header(ctypes.Structure):
+    """Layout of the fixed 20-byte IPv4 header, in network byte order."""
+
     _pack_ = 1
     _fields_ = [
         ("ver_ihl", ctypes.c_uint8),
@@ -18,6 +23,8 @@ class IPv4Header(ctypes.Structure):
 
 
 class TCPHeader(ctypes.Structure):
+    """Layout of the fixed 20-byte TCP header, in network byte order."""
+
     _pack_ = 1
     _fields_ = [
         ("sport", ctypes.c_uint16),
@@ -32,6 +39,19 @@ class TCPHeader(ctypes.Structure):
 
 
 def parse_ipv4(data):
+    """Split an IPv4 packet into its main header fields and payload.
+
+    Args:
+        data: The raw packet, starting with the IPv4 header.
+
+    Returns:
+        A tuple (proto, src, dst, payload): the protocol number, the
+        source and destination addresses as strings and the bytes that
+        follow the header.
+
+    Raises:
+        ValueError: If the packet is shorter than 20 bytes.
+    """
     if len(data) < 20:
         raise ValueError("IPv4 header too short")
     header = IPv4Header.from_buffer_copy(data[:20])
@@ -48,6 +68,18 @@ def parse_ipv4(data):
 
 
 def parse_tcp(data):
+    """Split a TCP segment into its ports and payload.
+
+    Args:
+        data: The TCP segment, starting with the TCP header.
+
+    Returns:
+        A tuple (sport, dport, payload): the source and destination ports
+        and the bytes that follow the header.
+
+    Raises:
+        ValueError: If the segment is shorter than 20 bytes.
+    """
     if len(data) < 20:
         raise ValueError("TCP header too short")
     header = TCPHeader.from_buffer_copy(data[:20])

@@ -1,24 +1,55 @@
+"""Raw capture of the IPv4 packets that pass through the local interface."""
+
 import socket as sk
 import time
 
+RECEIVE_BUFFER_SIZE = 64 * 1024 * 1024
+MAX_PACKET_SIZE = 65535
+
 
 class CaptureEngine:
+    """Read raw IPv4 packets from a socket and put them in a queue.
+
+    Each packet is stored as a (timestamp, data) tuple, where data holds
+    the IPv4 header followed by its payload. If the capture fails, the
+    reason is kept in the error attribute.
+    """
+
     def __init__(self):
-        self.RECEIVE_BUFFER_SIZE = 64 * 1024 * 1024
-        self.MAX_PACKET_SIZE = 65535
-        self.LOCAL_IP = None
+        """Create an engine with no local IP and no queue set yet."""
+        self.local_ip = None
         self.queue = None
         self.error = None
 
-    def set_LOCAL_IP(self, LOCAL_IP) -> CaptureEngine:
-        self.LOCAL_IP = LOCAL_IP
+    def set_local_ip(self, local_ip) -> CaptureEngine:
+        """Set the address of the interface to capture on.
+
+        Args:
+            local_ip: IPv4 address of the local network interface.
+
+        Returns:
+            The engine itself, so calls can be chained.
+        """
+        self.local_ip = local_ip
         return self
 
     def set_queue(self, queue) -> CaptureEngine:
+        """Set the queue that receives the captured packets.
+
+        Args:
+            queue: A queue.Queue that gets (timestamp, data) tuples.
+
+        Returns:
+            The engine itself, so calls can be chained.
+        """
         self.queue = queue
         return self
 
     def capture(self):
+        """Run the capture and keep any failure in the error attribute.
+
+        This is the target of the capture thread, so it never raises.
+        """
         try:
             self.start_capture()
         except PermissionError:
@@ -27,9 +58,15 @@ class CaptureEngine:
             self.error = f"Capture failed: {error}"
 
     def start_capture(self):
+        """Open a raw socket that receives all packets and read forever.
+
+        Raises:
+            ValueError: If the queue or the local IP has not been set.
+            PermissionError: If the program is not run as Administrator.
+        """
         if self.queue is None:
             raise ValueError("The packet queue has not been set.")
-        if self.LOCAL_IP is None:
+        if self.local_ip is None:
             raise ValueError("The local IP address has not been set.")
         s = sk.socket(
             sk.AF_INET,
@@ -39,9 +76,9 @@ class CaptureEngine:
         s.setsockopt(
             sk.SOL_SOCKET,
             sk.SO_RCVBUF,
-            self.RECEIVE_BUFFER_SIZE
+            RECEIVE_BUFFER_SIZE
         )
-        s.bind((self.LOCAL_IP, 0))
+        s.bind((self.local_ip, 0))
         s.setsockopt(
             sk.IPPROTO_IP,
             sk.IP_HDRINCL,
@@ -53,7 +90,7 @@ class CaptureEngine:
         )
         try:
             while True:
-                data, _ = s.recvfrom(self.MAX_PACKET_SIZE)
+                data, _ = s.recvfrom(MAX_PACKET_SIZE)
                 self.queue.put((time.time(), data))
         finally:
             s.ioctl(
