@@ -33,6 +33,9 @@ class TUI(App):
         """Move the new requests from the queue to the requests screen."""
         if not self.is_running:
             return
+        new_requests = not self.http_packets.empty()
         while not self.http_packets.empty():
             self.requests_screen.add_request(self.http_packets.get())
+        if new_requests:
+            self.requests_screen.show_newest_first()
         self.requests_screen.update_status()

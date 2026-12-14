@@ -58,11 +58,14 @@ class RequestsScreen(Screen):
     def on_mount(self):
         """Add the columns of the table."""
         self.query_one(DataTable).add_columns(
-            "Time", "Method", "URL", "Source IP", "Destination IP"
+            ("#", "number"), "Time", "Method", "URL", "Source IP",
+            "Destination IP"
         )
 
     def add_request(self, request):
         """Store a new request and show it if it passes the filters.
+
+        The row is added at the bottom, show_newest_first moves it up.
 
         Args:
             request: The HttpRequest to add.
@@ -71,13 +74,39 @@ class RequestsScreen(Screen):
         if matches(request, self.methods, self.src, self.dst):
             self.show_row(request)
 
+    def show_requests(self):
+        """Fill the table again with the requests that pass the filters."""
+        self.query_one(DataTable).clear()
+        self.rows.clear()
+        for request in self.store.matching(self.methods, self.src, self.dst):
+            self.show_row(request)
+        self.show_newest_first()
+
+    def show_newest_first(self):
+        """Sort the table so the newest request is on the first row.
+
+        A cursor on the first row stays there, so it follows the newest
+        request. Anywhere else, the cursor stays on the same request.
+        """
+        table = self.query_one(DataTable)
+        if table.row_count == 0:
+            return
+        row_key = table.coordinate_to_cell_key(table.cursor_coordinate).row_key
+        table.sort("number", reverse=True)
+        if table.cursor_row > 0:
+            table.move_cursor(row=table.get_row_index(row_key), animate=False)
+
     def show_row(self, request):
-        """Add a request as a new row at the end of the table.
+        """Add a request as a new row at the bottom of the table.
+
+        The rows are numbered in arrival order, starting from 1.
 
         Args:
             request: The HttpRequest to show.
         """
-        row_key = self.query_one(DataTable).add_row(
+        table = self.query_one(DataTable)
+        row_key = table.add_row(
+            table.row_count + 1,
             datetime.fromtimestamp(request.timestamp).strftime("%H:%M:%S"),
             Text(request.method),
             Text(request.url),
@@ -107,10 +136,7 @@ class RequestsScreen(Screen):
         ]
         self.src = self.query_one("#src", Input).value.strip()
         self.dst = self.query_one("#dst", Input).value.strip()
-        self.query_one(DataTable).clear()
-        self.rows.clear()
-        for request in self.store.matching(self.methods, self.src, self.dst):
-            self.show_row(request)
+        self.show_requests()
         self.update_status()
 
     def on_data_table_row_selected(self, event):

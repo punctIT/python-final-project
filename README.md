@@ -19,3 +19,7 @@ Taste: `f` filtre (metode separate prin virgulă, IP sursă, IP destinație), `E
 ## Teste
 
     .\.venv\Scripts\python.exe -m pytest
+
+
+
+http://httpbin.org
