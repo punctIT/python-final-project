@@ -1,12 +1,16 @@
 """Helper that builds fake IPv4/TCP packets for the tests."""
 
 import socket
-import struct
+
+from sniffer.packet_headers import IPv4Header, TCPHeader
 
 
 def make_packet(payload, src="10.0.0.2", dst="93.184.216.34",
                 sport=50000, dport=80, proto=6):
     """Build a raw IPv4 packet with a TCP header and a payload.
+
+    The headers are filled with ctypes, so every field of 16 bits is
+    turned into network byte order with htons.
 
     Args:
         payload: The bytes to put after the TCP header.
@@ -19,10 +23,18 @@ def make_packet(payload, src="10.0.0.2", dst="93.184.216.34",
     Returns:
         The packet as bytes, as a raw socket would receive it.
     """
-    tcp = struct.pack("!HHIIHHHH", sport, dport, 0, 0, 5 << 12, 65535, 0, 0)
-    ip = struct.pack(
-        "!BBHHHBBH4s4s",
-        0x45, 0, 40 + len(payload), 0, 0, 64, proto, 0,
-        socket.inet_aton(src), socket.inet_aton(dst),
+    tcp = TCPHeader(
+        sport=socket.htons(sport),
+        dport=socket.htons(dport),
+        off_flags=socket.htons(5 << 12),
+        win=socket.htons(65535),
     )
-    return ip + tcp + payload
+    ip = IPv4Header(
+        ver_ihl=0x45,
+        total_len=socket.htons(40 + len(payload)),
+        ttl=64,
+        proto=proto,
+        src=tuple(socket.inet_aton(src)),
+        dst=tuple(socket.inet_aton(dst)),
+    )
+    return bytes(ip) + bytes(tcp) + payload

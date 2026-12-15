@@ -56,10 +56,14 @@ class RequestsScreen(Screen):
         yield Footer()
 
     def on_mount(self):
-        """Add the columns of the table."""
+        """Add the columns of the table.
+
+        The URL is the last column, so a long URL never pushes the other
+        columns out of the screen.
+        """
         self.query_one(DataTable).add_columns(
-            ("#", "number"), "Time", "Method", "URL", "Source IP",
-            "Destination IP"
+            ("#", "number"), "Time", "Method", "Source IP", "Destination IP",
+            "URL"
         )
 
     def add_request(self, request):
@@ -109,9 +113,9 @@ class RequestsScreen(Screen):
             table.row_count + 1,
             datetime.fromtimestamp(request.timestamp).strftime("%H:%M:%S"),
             Text(request.method),
-            Text(request.url),
             request.src,
             request.dst,
+            Text(request.url),
         )
         self.rows[row_key] = request
 
