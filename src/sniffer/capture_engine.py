@@ -68,31 +68,40 @@ class CaptureEngine:
             raise ValueError("The packet queue has not been set.")
         if self.local_ip is None:
             raise ValueError("The local IP address has not been set.")
+        # Raw socket: gets whole IPv4 packets, headers included.
         s = sk.socket(
             sk.AF_INET,
             sk.SOCK_RAW,
             sk.IPPROTO_IP
         )
+        # Big kernel buffer, so no packet is lost when traffic spikes.
         s.setsockopt(
             sk.SOL_SOCKET,
             sk.SO_RCVBUF,
             RECEIVE_BUFFER_SIZE
         )
+        # Listen on the network card that has this IP. Port 0: raw
+        # sockets have no ports.
         s.bind((self.local_ip, 0))
+        # Keep the IPv4 header in the received data.
         s.setsockopt(
             sk.IPPROTO_IP,
             sk.IP_HDRINCL,
             1
         )
+        # Ask Windows for a copy of every packet on this card, in and out.
+        # The original packets still go on to their programs untouched.
         s.ioctl(
             sk.SIO_RCVALL,
             sk.RCVALL_ON
         )
         try:
             while True:
+                # Wait for the next packet and queue it with the capture time.
                 data, _ = s.recvfrom(MAX_PACKET_SIZE)
                 self.queue.put((time.time(), data))
         finally:
+            # Stop the copies when the capture ends.
             s.ioctl(
                 sk.SIO_RCVALL,
                 sk.RCVALL_OFF
